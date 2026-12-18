@@ -1,181 +1,163 @@
 # Student Expense Manager
 
-A beginner-friendly Python console project for recording student
-expenses, viewing saved entries, calculating total spending, and
-summarising expenses by category.
+A beginner-friendly Python console project for recording student expenses, viewing saved entries, calculating total spending, and summarising expenses by category.
 
-This project is designed as a learning exercise. It demonstrates how
-basic Python concepts can work together in a small, practical
-application.
+This project is designed as a learning exercise. It started as a list-and-dictionary console script and has been upgraded to use Python's built-in **SQLite** database (`sqlite3`), demonstrating how Python and SQL can work together in a small, practical application.
 
 ## Features
 
--   Add an expense with an amount, category, and description.
--   Store multiple expenses in a list.
--   Display individual expense details.
--   Display all recorded expenses.
--   Calculate the total amount spent.
--   Calculate category-wise spending using a dictionary.
+- Add an expense with an amount, category, and description (with input validation for positive numbers).
+- Store expenses permanently in a local SQLite database (`expenses.db`) so records remain saved after closing the program.
+- Display all recorded expenses with their unique IDs.
+- Calculate the total amount spent using SQL `SUM()`.
+- Calculate category-wise spending using SQL `GROUP BY` (with normalised category names so `food` and `Food` group together).
+- Delete saved expenses safely by ID.
+- Clean repository setup using `.gitignore` to keep `expenses.db` and `__pycache__/` out of Git.
 
 ## Requirements
 
--   Python 3
--   A code editor or terminal
+- Python 3
+- A code editor or terminal
 
-No external Python packages are required.
+No external Python packages are required (`sqlite3` comes built into Python).
 
 ## How to run
 
-1.  Save your program in a file named `student_expenses.py`.
+1. Clone or download this repository (containing `project.py`).
 
-2.  Open a terminal in the folder containing the file.
+2. Open a terminal in the `student-expense-manager` folder.
 
-3.  Run:
+3. Run:
 
-    ``` bash
-    python student_expenses.py
-    ```
+   ```bash
+   python project.py
+   ```
 
-    On some Windows installations, use:
+   On some Windows installations, use:
 
-    ``` bash
-    py student_expenses.py
-    ```
+   ```bash
+   py project.py
+   ```
+
+`expenses.db` is created automatically the first time you run the program.
+
+## Menu options
+
+```text
+===== Student Expense Manager =====
+1. Add Expense
+2. View All Expenses & Totals
+3. Delete an Expense
+4. Exit
+```
 
 ## How the data is stored
 
-Each expense is stored as a three-item list:
+Instead of storing expenses in a temporary Python list, each expense is saved as a row in an SQLite table named `expenses` inside `expenses.db`:
 
-``` python
-[amount, category, description]
+```sql
+CREATE TABLE IF NOT EXISTS expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    amount REAL,
+    category TEXT,
+    description TEXT
+)
 ```
 
 For example:
 
-``` python
-expenses = [
-    [100, "Food", "Lunch"],
-    [50, "Travel", "Bus fare"],
-    [80, "Food", "Snacks"]
-]
-```
+| id | amount | category | description |
+| --- | --- | --- | --- |
+| 1 | 100.0 | Food | Lunch |
+| 2 | 50.0 | Travel | Bus fare |
+| 3 | 80.0 | Food | Snacks |
 
-The outer list contains all expenses. Each inner list represents one
-expense.
+Because the file lives on disk (and is ignored by Git via `.gitignore`), your personal expense history stays saved between runs without being uploaded to GitHub.
 
 ## Main functions
 
-  -----------------------------------------------------------------------
-  Function                            Purpose
-  ----------------------------------- -----------------------------------
-  `student_expenses()`                Takes input, stores expenses, and
-                                      controls the menu loop.
-
-  `total(total_expenses)`             Adds the amount from every expense.
-
-  `category_total(expenses)`          Groups amounts by category using a
-                                      dictionary.
-  -----------------------------------------------------------------------
+| Function | Purpose |
+| --- | --- |
+| `add_expense()` | Validates user input (positive `float` amount, normalised category, optional description) and inserts a new row into SQLite. |
+| `view_expenses()` | Reads all saved expenses, prints each record with its ID, calculates the overall total, and prints the category-wise summary. |
+| `delete_expense()` | Displays current expenses, asks for an ID, deletes the matching row from SQLite, and confirms whether the deletion succeeded. |
 
 ### Total calculation
 
-The total function starts at zero and adds each expense amount:
+The total is calculated directly in SQLite using `SUM()`:
 
-``` python
-total_amount = 0
-
-for expense in total_expenses:
-    total_amount += expense[0]
+```python
+cursor.execute("SELECT SUM(amount) FROM expenses")
+total = cursor.fetchone()[0]
+print(f"\nTotal Expenses: {total:.2f}")
 ```
 
 ### Category-wise calculation
 
-The category summary uses the category as a dictionary key. If the
-category already exists, the new amount is added to its existing total.
-Otherwise, a new key is created.
+Category totals are grouped in SQLite using `GROUP BY`:
 
-``` python
-if category in category_expenses:
-    category_expenses[category] += amount
-else:
-    category_expenses[category] = amount
+```python
+cursor.execute("SELECT category, SUM(amount) FROM expenses GROUP BY category")
+for cat, cat_total in cursor.fetchall():
+    print(f"{cat}: {cat_total:.2f}")
 ```
 
 ## Concepts practised
 
--   Variables and user input
--   Type conversion with `int()`
--   Lists and nested lists
--   Dictionaries
--   `while` and `for` loops
--   `if`, `elif`, and `else`
--   `break` and `continue`
--   Functions and function arguments
--   Accumulator pattern for totals
--   Dictionary-based grouping
+- Variables and user input
+- Type conversion with `float()` and `int()`
+- Error handling with `try` and `except ValueError`
+- String cleaning with `.strip()` and `.title()`
+- `while` and `for` loops
+- `if`, `elif`, and `else`
+- `break`, `continue`, and function return values (`True` / `False`)
+- SQLite connections and cursors (`sqlite3`)
+- SQL commands (`CREATE TABLE`, `INSERT`, `SELECT`, `DELETE`)
+- SQL aggregation (`SUM()` and `GROUP BY`)
+- Parameterised queries using `?` placeholders
+- Version control hygiene with `.gitignore` (`expenses.db`, `__pycache__/`)
 
 ## Important programming lessons
 
-1.  **Store data before checking whether to stop.** Add the current
-    expense to the list before asking whether the user wants to enter
-    another one. This ensures the final entry is not lost when the user
-    chooses `no`.
-2.  **Understand `break` and `continue`.** `break` exits the loop;
-    `continue` skips the rest of the current iteration and starts the
-    next one.
-3.  **Pass data to functions.** A list created inside
-    `student_expenses()` is local to that function. Pass it as an
-    argument to `total()` and `category_total()`.
-4.  **Check indentation.** Indentation determines whether code runs
-    inside a loop or after it.
-5.  **Avoid duplicate calculations.** Add an amount only once to a
-    category total.
+1. **Commit your database changes.** In SQLite, `INSERT` and `DELETE` queries are not permanently saved until you call `conn.commit()`. Always call `conn.close()` when exiting the program.
+2. **Use parameterised queries (`?` placeholders).** Pass user values separately as a tuple instead of putting variables directly inside SQL strings—this prevents syntax errors and protects against SQL injection.
+3. **Validate user input before saving.** Combining `try`/`except ValueError` with a check for `amount <= 0` prevents crashes and invalid entries.
+4. **Normalise categories consistently.** Calling `.strip().title()` ensures `"food"`, `"Food"`, and `" FOOD "` are grouped under the same `Food` category instead of creating duplicates.
+5. **Check `cursor.rowcount` after deleting.** Checking whether a row was actually affected lets you inform the user when an ID does not exist instead of always printing `"Expense deleted!"`.
 
 ## Suggested improvements
 
-These are optional next steps for anyone extending the project:
+*(Already completed from earlier versions: positive-number validation, invalid numeric input handling, case-insensitive category grouping, deleting expenses, and persistent storage via SQLite.)*
 
--   Validate that the amount is a positive number.
--   Handle invalid numeric input without crashing.
--   Make category searches case-insensitive (for example, `food` and
-    `Food`).
--   Add an option to search expenses by category.
--   Add edit and delete options.
--   Save expenses to a CSV or JSON file so they remain available after
-    the program closes.
--   Add dates to expenses and show daily or monthly summaries.
+Next steps for extending the project:
+
+- Add an **edit/update** option (`UPDATE expenses SET ... WHERE id = ?`) for full CRUD support.
+- Add an option to search or filter expenses by category.
+- Add dates to expenses and show daily or monthly summaries.
+- Split database logic into a separate `database.py` file to separate storage logic from the CLI menu.
 
 ## Example test data
 
 Try entering these three expenses:
 
-    Amount Category   Description
-  -------- ---------- -------------
-       100 Food       Lunch
-        50 Travel     Bus fare
-        80 Food       Snacks
+| Amount | Category | Description |
+| --- | --- | --- |
+| 100 | Food | Lunch |
+| 50 | Travel | Bus fare |
+| 80 | Food | Snacks |
 
 Expected results:
 
--   Total expenses: `230`
--   Food: `180`
--   Travel: `50`
+- Total expenses: `230.00`
+- Food: `180.00`
+- Travel: `50.00`
 
 ## About this project and AI assistance
 
-This project was built as a learning exercise by a beginner Python
-programmer. An AI assistant was used for explanations, debugging
-guidance, and feedback during development. The goal is to understand the
-code rather than simply copy a solution.
+This project was built as a learning exercise by a beginner Python programmer. An AI assistant was used for explanations, debugging guidance, and feedback during development. The goal is to understand the code rather than simply copy a solution.
 
-If you share or publish this project, keep improving it, test your
-changes, and make sure you can explain each function and line of logic
-yourself.
+If you share or publish this project, keep improving it, test your changes, and make sure you can explain each function and line of logic yourself.
 
 ## For fellow beginners
 
-You do not need to write every line without help to be a real
-programmer. Using documentation, asking questions, learning from
-examples, and getting feedback are normal parts of software development.
-What matters is that you understand the decisions in your code, test it,
-and gradually become more independent.
+You do not need to write every line without help to be a real programmer. Using documentation, asking questions, learning from examples, and getting feedback are normal parts of software development. What matters is that you understand the decisions in your code, test it, and gradually become more independent.
