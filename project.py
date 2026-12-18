@@ -1,72 +1,114 @@
+import sqlite3
 
-def student_expenses():
-    print("\n=====Student Expences=====")
-    
-    expenses = []
+# 1. Connect to the database (creates expenses.db automatically)
+conn = sqlite3.connect("expenses.db")
+cursor = conn.cursor()
+
+# 2. Create the table (only runs if it doesn't exist yet)
+cursor.execute("""
+    CREATE TABLE IF NOT EXISTS expenses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        amount REAL,
+        category TEXT,
+        description TEXT
+    )
+""")
+conn.commit()
+
+
+def add_expense():
     while True:
-    
-        amount = int(input("Enter expenses:\t"))
-        category = input("Enter Category:\t")
-        description = input("Enter description:\t")
-        expenses.append([amount,category,description])
-    
-        print("Expenses Added!")
-        print("\n===Expenses Detail===\n")
-    
-        print("Amount:\t",amount)
-        print("Category:\t",category)
-        print("Description:\t",description)
-    
-        # print("Do you want to add another expenses?")
-        choice = input("\nAdd another expenses? (yes/no): \t").strip().lower()
-    
-    
-        if choice =="no":
+        try:
+            amount = float(input("Enter amount: "))
+            if amount <= 0:
+                print("Amount must be greater than 0.")
+                continue
             break
-        
-        elif choice == "yes":
-            continue
-        
-        else:
-            print("Invalid choice!!!")
-            
-        print("\n===All Expenses===")    
-        
-        for expense in expenses:
-            print("Amount:", expense[0])
-            print("Category:", expense[1])
-            print("Description:", expense[2])
-            print("\n-------------------\n")
-    total(expenses)     
-    category_total(expenses) 
-          
-def total(total_expenses):
-    total_amount = 0
-    
-    for expense in total_expenses:
-        total_amount = total_amount + expense[0]
-        
-    print("Total expenses:",total_amount)  
-    
-def category_total(expenses):   
-    category_expenses = {}
-    
-    for expense in expenses:
-        
-        category = expense[1]
-        amount = expense[0]
-        
-        if category in category_expenses:
-            category_expenses[category] += amount
-        else:
-             category_expenses[category] = amount
-             
-    print("\n===== Category Wise Expenses =====\n")         
-            
-    for category, amount in category_expenses.items():
-        print(category, ":" , amount)
-                
+        except ValueError:
+            print("Please enter a valid number.")
+
+    category = input("Enter category (e.g., Food, Travel): ").strip().title()
+    if not category:
+        category = "Other"
+
+    description = input("Enter description: ").strip()
+
+    # Save the row safely using ? blanks
+    cursor.execute(
+        "INSERT INTO expenses (amount, category, description) VALUES (?, ?, ?)",
+        (amount, category, description),
+    )
+    conn.commit()
+    print("Expense saved!\n")
 
 
+def view_expenses():
+    # Read all saved expenses
+    cursor.execute("SELECT id, amount, category, description FROM expenses")
+    rows = cursor.fetchall()
 
-student_expenses()
+    if not rows:
+        print("\nNo expenses saved yet.\n")
+        return False
+
+    print("\n===== All Expenses =====")
+    for row in rows:
+        note = row[3] or "-"
+        print(f"ID: {row[0]} | Amount: {row[1]:.2f} | Category: {row[2]} | Note: {note}")
+
+    # Total using SQL SUM()
+    cursor.execute("SELECT SUM(amount) FROM expenses")
+    total = cursor.fetchone()[0]
+    print(f"\nTotal Expenses: {total:.2f}")
+
+    # Category-wise total using SQL GROUP BY
+    print("\n===== Category Wise Total =====")
+    cursor.execute("SELECT category, SUM(amount) FROM expenses GROUP BY category")
+    for cat, cat_total in cursor.fetchall():
+        print(f"{cat}: {cat_total:.2f}")
+    print()
+    return True
+
+
+def delete_expense():
+    if not view_expenses():
+        return
+
+    try:
+        expense_id = int(input("Enter ID to delete: "))
+    except ValueError:
+        print("Invalid ID.\n")
+        return
+
+    cursor.execute("DELETE FROM expenses WHERE id = ?", (expense_id,))
+    conn.commit()
+
+    if cursor.rowcount > 0:
+        print("Expense deleted!\n")
+    else:
+        print("No expense found with that ID.\n")
+
+
+# Main Menu
+while True:
+    print("===== Student Expense Manager =====")
+    print("1. Add Expense")
+    print("2. View All Expenses & Totals")
+    print("3. Delete an Expense")
+    print("4. Exit")
+
+    choice = input("Choose (1-4): ").strip()
+
+    if choice == "1":
+        add_expense()
+    elif choice == "2":
+        view_expenses()
+    elif choice == "3":
+        delete_expense()
+    elif choice == "4":
+        print("Goodbye! Your data is saved in expenses.db.")
+        break
+    else:
+        print("Please choose a number from 1 to 4.\n")
+
+conn.close()
