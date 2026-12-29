@@ -1,5 +1,10 @@
 import sqlite3
 
+
+def student_expenses():
+    print("\n=====Student Expences=====")
+
+
 # 1. Connect to the database (creates expenses.db automatically)
 conn = sqlite3.connect("expenses.db")
 cursor = conn.cursor()
@@ -23,23 +28,31 @@ def add_expense():
             if amount <= 0:
                 print("Amount must be greater than 0.")
                 continue
-            break
         except ValueError:
             print("Please enter a valid number.")
+            continue
 
-    category = input("Enter category (e.g., Food, Travel): ").strip().title()
-    if not category:
-        category = "Other"
+        category = input("Enter category (e.g., Food, Travel): ").strip().title()
+        if not category:
+            category = "Other"
 
-    description = input("Enter description: ").strip()
+        description = input("Enter description: ").strip()
 
-    # Save the row safely using ? blanks
-    cursor.execute(
-        "INSERT INTO expenses (amount, category, description) VALUES (?, ?, ?)",
-        (amount, category, description),
-    )
-    conn.commit()
-    print("Expense saved!\n")
+        # Save the row safely using ? blanks
+        cursor.execute(
+            "INSERT INTO expenses (amount, category, description) VALUES (?, ?, ?)",
+            (amount, category, description),
+        )
+        conn.commit()
+        print("Expense saved!\n")
+
+        choice = input("\nAdd another expenses? (yes/no): \t").strip().lower()
+        if choice == "no":
+            break
+        elif choice == "yes":
+            continue
+        else:
+            print("Invalid choice!!!")
 
 
 def view_expenses():
@@ -90,6 +103,8 @@ def delete_expense():
 
 
 # Main Menu
+student_expenses()
+
 while True:
     print("===== Student Expense Manager =====")
     print("1. Add Expense")
